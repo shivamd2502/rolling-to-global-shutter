@@ -278,8 +278,8 @@ All the code is open on GitHub: **[github.com/shivamd2502/rolling-to-global-shut
 | [`rsgs/calibrate.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/calibrate.py) | the straight-line fit that gives the readout time and the scale error | 5 |
 | [`rsgs/measure.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/measure.py), [`rsgs/metrics.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/metrics.py) | sub-pixel bar spacing; SSIM and RMSE against the ground truth | 7 |
 | [`rsgs/targets.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/targets.py) | the measurement target and the tiling of the circuit-board photo | 6 |
-| [`scripts/`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/scripts) | the experiments, the video rendering and the figures behind this post | 5–7 |
-| [`tests/`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/tests) | unit tests for the formulas and for the whole measurement chain | all |
+| [`scripts/`](https://github.com/shivamd2502/rolling-to-global-shutter/tree/main/scripts) | the experiments, the video rendering and the figures behind this post | 5–7 |
+| [`tests/`](https://github.com/shivamd2502/rolling-to-global-shutter/tree/main/tests) | unit tests for the formulas and for the whole measurement chain | all |
 
 The repository also holds every test video (`data/videos/`), the figures, the numeric results, and the credits for the third-party images. The [README](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/README.md) explains how to reproduce everything and how to run the correction on your own video.
 
