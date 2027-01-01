@@ -1,0 +1,4 @@
+numpy>=1.26
+opencv-python>=4.9
+matplotlib>=3.8
+imageio-ffmpeg>=0.5   # H.264 encoder binary for browser-playable mp4

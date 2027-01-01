@@ -1,0 +1,39 @@
+:root { --bg:#f8fafc; --surface:#eef2f7; --fg:#0f172a; --body:#1e293b; --muted:#475569; --line:#d5dde8; --accent:#0f766e; --accent-soft:rgba(15,118,110,.09); }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin:0; background:var(--bg); color:var(--body); font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size:18px; line-height:1.75; -webkit-font-smoothing:antialiased; }
+.draft { background:#fef3c7; color:#78350f; text-align:center; font-size:.85rem; padding:.4rem; border-bottom:1px solid #fde68a; }
+.wrap { max-width: 54rem; margin: 0 auto; padding: 3rem 1.25rem 6rem; }
+header .kicker { color:var(--muted); font-size:.85rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; margin:0 0 .5rem; }
+h1 { color:var(--fg); font-size:clamp(1.9rem,4.2vw,2.6rem); line-height:1.2; letter-spacing:-.02em; margin:.2rem 0 1rem; }
+.lede { font-size:1.08rem; color:var(--muted); margin:0 0 1rem; }
+.tags { list-style:none; display:flex; gap:.4rem; flex-wrap:wrap; padding:0; margin:0 0 2rem; }
+.tags li { background:var(--accent-soft); color:var(--accent); border-radius:999px; padding:.15rem .75rem; font-size:.78rem; font-weight:600; }
+.toc { border:1px solid var(--line); background:#fff; border-radius:10px; padding:1rem 1.25rem; margin:0 0 2.5rem; font-size:.95rem; line-height:1.6; }
+.toc ol { list-style:none; margin:.5rem 0 0; padding:0; columns: 2 16rem; column-gap:2rem; }
+.toc li { break-inside:avoid; } .toc li.d3 { padding-left:1rem; font-size:.9rem; }
+.toc a { color:var(--body); text-decoration:none; } .toc a:hover { color:var(--accent); text-decoration:underline; }
+.prose h2 { color:var(--fg); font-size:1.7rem; letter-spacing:-.01em; line-height:1.25; margin:3.2rem 0 1rem; scroll-margin-top:1rem; padding-top:1rem; border-top:1px solid var(--line); }
+.prose h3 { color:var(--fg); font-size:1.28rem; line-height:1.3; margin:2.2rem 0 .7rem; scroll-margin-top:1rem; }
+.prose p { margin:1em 0; }
+.prose a { color:var(--accent); text-underline-offset:3px; }
+.prose strong { color:var(--fg); }
+.prose ul, .prose ol { padding-left:1.4em; } .prose li { margin:.4em 0; } .prose li::marker { color:var(--muted); }
+.prose code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size:.86em; background:var(--accent-soft); color:var(--accent); padding:.1em .35em; border-radius:4px; }
+.prose pre { background:#fff; border:1px solid var(--line); border-radius:10px; padding:1rem 1.1rem; overflow-x:auto; font-size:.84rem; line-height:1.6; }
+.prose pre code { background:none; color:#1e293b; padding:0; font-size:inherit; }
+.hljs-keyword,.hljs-built_in,.hljs-literal { color:#0e7490; } .hljs-string { color:#b45309; } .hljs-comment { color:#64748b; font-style:italic; }
+.hljs-number { color:#7c3aed; } .hljs-title,.hljs-function { color:#1d4ed8; } .hljs-params,.hljs-variable { color:#1e293b; } .hljs-meta { color:#64748b; }
+.table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:10px; margin:1.4em 0; background:#fff; }
+table { border-collapse:collapse; width:100%; font-size:.92rem; line-height:1.5; }
+th,td { padding:.55rem .85rem; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; } th { background:var(--surface); color:var(--fg); } tr:last-child td { border-bottom:0; }
+figure { margin:2rem 0; } figure img, figure video { display:block; max-width:100%; height:auto; margin:0 auto; border-radius:8px; border:1px solid var(--line); background:#fff; }
+figcaption { margin-top:.6rem; font-size:.88rem; line-height:1.5; color:var(--muted); text-align:center; }
+figure.video video { width:100%; background:#000; }
+.grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin:2rem 0; } .grid3 figure { margin:0; } .grid3 .span2 { grid-column:span 2; }
+.grid3 img { aspect-ratio: 4/3; object-fit:cover; } .grid3 .span2 img { aspect-ratio: auto; object-fit: contain; }
+@media (max-width:720px) { .grid3 { grid-template-columns:1fr; } .grid3 .span2 { grid-column:auto; } body { font-size:17px; } }
+.callout { border-left:4px solid var(--accent); background:#fff; border-radius:0 10px 10px 0; padding:.2rem 1.2rem; box-shadow:0 0 0 1px var(--line) inset; margin:1.5rem 0; }
+.math-block { overflow-x:auto; overflow-y:hidden; padding:.3rem 0; margin:1em 0; }
+.katex { font-size:1.06em; } .math-block .katex-display { margin:0; }
+blockquote { border-left:3px solid var(--accent); margin:1.4em 0; padding:.1em 1em; color:var(--muted); }
