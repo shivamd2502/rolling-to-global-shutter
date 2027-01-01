@@ -215,17 +215,7 @@ Real data are noisier than this. Use more runs, make sure the speed is **smooth*
 4. **Resample the rows** with (10) using `cv2.remap`, including the sideways shear if there is horizontal motion, and mark the rows that have no source as invalid.
 5. Measure on the corrected frame, and ignore the invalid rows.
 
-The whole correction is a few lines:
-
-```python
-{{CODE_CORRECT}}
-```
-
-and the speed estimate:
-
-```python
-{{CODE_ESTIMATE}}
-```
+The whole correction is one short function, `correct_frame` in [`rsgs/correct.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/correct.py). The speed estimate is `frame_shifts` and `speed_per_frame` in [`rsgs/estimate.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/estimate.py). The repository has the complete, tested code.
 
 ### What it looks like
 
@@ -277,36 +267,21 @@ The correction removes a fraction of the error equal to how well you know $T$ an
 
 ## 8. The code
 
-Everything lives in a small Python package (`rsgs`: *rolling shutter → global shutter*). The pieces map one-to-one onto the sections above.
+All the code is open on GitHub: **[github.com/shivamd2502/rolling-to-global-shutter](https://github.com/shivamd2502/rolling-to-global-shutter)**. It is a small Python package (`rsgs`: *rolling shutter → global shutter*), and each file maps onto a section of this post.
 
-**`model.py`** holds the formulas of section 4:
+| File | What it does | Section |
+|---|---|---|
+| [`rsgs/model.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/model.py) | the formulas: scale factor, measured and true speed, correction factor, shear, blur | 4 |
+| [`rsgs/simulate.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/simulate.py) | renders a global-shutter or rolling-shutter camera looking at a moving scene, with motion blur and noise | 2–3 |
+| [`rsgs/estimate.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/estimate.py) | speed per frame from the video, by phase correlation | 6 |
+| [`rsgs/correct.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/correct.py) | the row resampling that emulates a global shutter, and the valid-pixel mask | 4.6, 6 |
+| [`rsgs/calibrate.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/calibrate.py) | the straight-line fit that gives the readout time and the scale error | 5 |
+| [`rsgs/measure.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/measure.py), [`rsgs/metrics.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/metrics.py) | sub-pixel bar spacing; SSIM and RMSE against the ground truth | 7 |
+| [`rsgs/targets.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/targets.py) | the measurement target and the tiling of the circuit-board photo | 6 |
+| [`scripts/`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/scripts) | the experiments, the video rendering and the figures behind this post | 5–7 |
+| [`tests/`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/tests) | unit tests for the formulas and for the whole measurement chain | all |
 
-```python
-{{CODE_MODEL}}
-```
-
-**`simulate.py`** renders a camera. Rows are sampled at $t_r = t_0 + rT/H$ (rolling) or at one instant (global); the exposure is averaged over sub-steps to include motion blur:
-
-```python
-{{CODE_SIMULATE}}
-```
-
-**`calibrate.py`** is the fit of equations (11)–(12):
-
-```python
-{{CODE_CALIBRATE}}
-```
-
-Run the whole study yourself:
-
-```bash
-pip install -r requirements.txt
-python scripts/01_fetch_assets.py    # downloads the CC-licensed images (polite, rate-limited)
-python scripts/02_experiments.py     # calibration, speed sweep, sensitivity, variable speed
-python scripts/03_videos.py          # renders all test videos
-python scripts/04_figures.py         # makes the figures
-python -m pytest tests               # unit tests for the maths and the chain
-```
+The repository also holds every test video (`data/videos/`), the figures, the numeric results, and the credits for the third-party images. The [README](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/README.md) explains how to reproduce everything and how to run the correction on your own video.
 
 ## 9. Where it breaks
 
@@ -342,7 +317,7 @@ python -m pytest tests               # unit tests for the maths and the chain
 ## 12. Files, licences and credits
 
 - **Repository:** [github.com/shivamd2502/rolling-to-global-shutter](https://github.com/shivamd2502/rolling-to-global-shutter): code (MIT), test videos, figures, data and this post.
-- **Code:** MIT licence, in the `rsgs/` package and `scripts/`.
+- **Code:** MIT licence, in the `rsgs/` package and `scripts/` on GitHub.
 - **Generated data:** all test videos (`data/videos/<scene>/{global_shutter,rolling_shutter,corrected,comparison}.mp4`), frames and figures are produced by the scripts above from the synthetic target and the CC0 circuit-board photo.
 - **Third-party images** (Wikimedia Commons; authors and licences in `data/external/ATTRIBUTION.md`): propeller photo (Dicklyon, CC BY-SA 4.0), road sign (HendrixHammer, CC BY-SA 4.0), globe pair (Bautsch, CC BY-SA 3.0 / CC0), global-vs-rolling animation (Jacopo Bertolotti, CC0), circuit board (DiscoA340, CC0). Some are resized or re-encoded copies.
 - **No proprietary data:** nothing in this project comes from an employer's hardware, footage or source code. The scenes are synthetic or openly licensed.

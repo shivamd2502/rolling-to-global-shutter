@@ -222,78 +222,7 @@ Real data are noisier than this. Use more runs, make sure the speed is **smooth*
 4. **Resample the rows** with (10) using `cv2.remap`, including the sideways shear if there is horizontal motion, and mark the rows that have no source as invalid.
 5. Measure on the corrected frame, and ignore the invalid rows.
 
-The whole correction is a few lines:
-
-```python
-import cv2
-import numpy as np
-
-from .model import correction_factor, readout_shear_px_per_row
-
-
-def correct_frame(img: np.ndarray, vy_measured: float, T: float, vx_measured: float = 0.0,
-                  ref_row: float | None = None):
-    """Return (corrected image, valid mask).
-
-    vy_measured / vx_measured  speeds measured from the video (px/s), + = towards higher rows / columns
-    T                          readout time (s)
-    ref_row                    the row whose capture time is the 'global' instant (default: the middle row)
-
-    Global-shutter row y is taken from rolling row  r = r0 + (y - r0) * f,  f = 1 + vy*T/H,
-    and shifted along x by  vx*T/H * (r - r0)  to undo the shear.  Rows that fall outside the frame are
-    marked invalid (there is no data for them).
-    """
-    H, W = img.shape[:2]
-    r0 = (H - 1) / 2 if ref_row is None else ref_row
-    f = float(correction_factor(vy_measured, T, H))
-    y = np.arange(H, dtype=np.float32)
-    src_r = (r0 + (y - r0) * f).astype(np.float32)
-    shear = readout_shear_px_per_row(vx_measured, T, H)
-    map_y = src_r[:, None].repeat(W, 1)
-    map_x = np.arange(W, dtype=np.float32)[None, :] + (shear * (src_r - r0)).astype(np.float32)[:, None]
-    out = cv2.remap(img, map_x, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
-    valid = (map_y >= 0) & (map_y <= H - 1) & (map_x >= 0) & (map_x <= W - 1)
-    return out, valid
-```
-
-and the speed estimate:
-
-```python
-import cv2
-import numpy as np
-
-
-def _gray(f):
-    g = f if f.ndim == 2 else cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
-    return g.astype(np.float32)
-
-
-def frame_shifts(frames) -> np.ndarray:
-    """(dx, dy) shift in pixels between consecutive frames, by phase correlation.
-    Result has shape (n-1, 2); dy > 0 means the content moved towards higher rows ("down")."""
-    win = None
-    out = []
-    prev = _gray(frames[0])
-    for f in frames[1:]:
-        cur = _gray(f)
-        if win is None:
-            win = cv2.createHanningWindow((cur.shape[1], cur.shape[0]), cv2.CV_32F)
-        (dx, dy), _ = cv2.phaseCorrelate(prev, cur, win)
-        out.append((dx, dy))
-        prev = cur
-    return np.asarray(out)
-
-
-def speed_per_frame(shifts: np.ndarray, fps: float) -> np.ndarray:
-    """Per-frame velocity (vx, vy) in px/s for each of the n frames, from the n-1 shifts.
-    Frame k uses the average of the shift before it and the shift after it."""
-    v = shifts * fps
-    n = len(v) + 1
-    out = np.empty((n, 2))
-    out[0], out[-1] = v[0], v[-1]
-    out[1:-1] = 0.5 * (v[:-1] + v[1:])
-    return out
-```
+The whole correction is one short function, `correct_frame` in [`rsgs/correct.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/correct.py). The speed estimate is `frame_shifts` and `speed_per_frame` in [`rsgs/estimate.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/estimate.py). The repository has the complete, tested code.
 
 ### What it looks like
 
@@ -356,159 +285,21 @@ The correction removes a fraction of the error equal to how well you know $T$ an
 
 ## 8. The code
 
-Everything lives in a small Python package (`rsgs`: *rolling shutter → global shutter*). The pieces map one-to-one onto the sections above.
+All the code is open on GitHub: **[github.com/shivamd2502/rolling-to-global-shutter](https://github.com/shivamd2502/rolling-to-global-shutter)**. It is a small Python package (`rsgs`: *rolling shutter → global shutter*), and each file maps onto a section of this post.
 
-**`model.py`** holds the formulas of section 4:
+| File | What it does | Section |
+|---|---|---|
+| [`rsgs/model.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/model.py) | the formulas: scale factor, measured and true speed, correction factor, shear, blur | 4 |
+| [`rsgs/simulate.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/simulate.py) | renders a global-shutter or rolling-shutter camera looking at a moving scene, with motion blur and noise | 2–3 |
+| [`rsgs/estimate.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/estimate.py) | speed per frame from the video, by phase correlation | 6 |
+| [`rsgs/correct.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/correct.py) | the row resampling that emulates a global shutter, and the valid-pixel mask | 4.6, 6 |
+| [`rsgs/calibrate.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/calibrate.py) | the straight-line fit that gives the readout time and the scale error | 5 |
+| [`rsgs/measure.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/measure.py), [`rsgs/metrics.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/metrics.py) | sub-pixel bar spacing; SSIM and RMSE against the ground truth | 7 |
+| [`rsgs/targets.py`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/rsgs/targets.py) | the measurement target and the tiling of the circuit-board photo | 6 |
+| [`scripts/`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/scripts) | the experiments, the video rendering and the figures behind this post | 5–7 |
+| [`tests/`](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/tests) | unit tests for the formulas and for the whole measurement chain | all |
 
-```python
-import numpy as np
-
-
-def scale_factor(v, T, H):
-    """Apparent length / true length of an object moving with TRUE speed v along the readout axis."""
-    return 1.0 / (1.0 - np.asarray(v, float) * T / H)
-
-
-def measured_speed(v, T, H):
-    """Speed you would measure from consecutive rolling-shutter frames when the true speed is v."""
-    v = np.asarray(v, float)
-    return v / (1.0 - v * T / H)
-
-
-def true_speed(vm, T, H):
-    """Inverse of :func:`measured_speed`: recover the true speed from the measured one."""
-    vm = np.asarray(vm, float)
-    return vm / (1.0 + vm * T / H)
-
-
-def correction_factor(vm, T, H):
-    """f such that  L_true = L_measured / f  (and a global-shutter row y is read from rolling row y*f)."""
-    return 1.0 + np.asarray(vm, float) * T / H
-
-
-def readout_shear_px_per_row(vx, T, H):
-    """Motion ALONG the rows (x) makes each next row appear shifted by vx*T/H pixels: a shear."""
-    return vx * T / H
-
-
-def blur_px(v, exposure_s):
-    """Motion blur length in pixels for exposure time `exposure_s` (independent of rolling vs global shutter)."""
-    return abs(v) * exposure_s
-```
-
-**`simulate.py`** renders a camera. Rows are sampled at $t_r = t_0 + rT/H$ (rolling) or at one instant (global); the exposure is averaged over sub-steps to include motion blur:
-
-```python
-from typing import Callable
-
-import cv2
-import numpy as np
-
-
-def render_frames(pano: np.ndarray, H: int, W: int, fps: float, n_frames: int, T: float,
-                  s_of_t: Callable[[np.ndarray], np.ndarray], mode: str = "rolling",
-                  exposure: float = 0.0005, ref_row: float | None = None,
-                  sx_of_t: Callable[[np.ndarray], np.ndarray] | None = None,
-                  noise: float = 0.0, seed: int = 0, y_off: float | None = None,
-                  x_off: float | None = None) -> list[np.ndarray]:
-    """Simulate a camera looking at a scene that slides along the rows axis.
-
-    pano     scene image, (Hp, Wp[, 3]) uint8, large enough to cover the motion
-    s_of_t   position of the scene (pixels, + = moving towards higher rows) as a function of time (s)
-    mode     'rolling': row r is exposed at  t_frame + (r/H)*T
-             'global' : every row is exposed at the reference time  t_frame + (ref_row/H)*T
-    exposure exposure time per row (s); motion blur is simulated by averaging sub-samples
-    """
-    assert mode in ("rolling", "global")
-    ref_row = (H - 1) / 2 if ref_row is None else ref_row
-    rows = np.arange(H, dtype=np.float64)
-    Hp, Wp = pano.shape[:2]
-    # pick offsets so that the whole motion stays inside the panorama
-    t_all = np.arange(n_frames) / fps
-    s_all = s_of_t(np.concatenate([t_all, t_all + T + exposure]))
-    if y_off is None:
-        y_off = (Hp - H) / 2 - (s_all.max() + s_all.min()) / 2
-    if x_off is None:
-        x_off = (Wp - W) / 2
-    lo, hi = y_off - s_all.max(), y_off + H - s_all.min()
-    assert lo >= 0 and hi <= Hp, f"panorama too short: need rows {lo:.0f}..{hi:.0f} of {Hp}"
-    xs = (np.arange(W, dtype=np.float32) + x_off)[None, :].repeat(H, 0)
-    rng = np.random.default_rng(seed)
-    v_max = np.abs(np.gradient(s_all[:n_frames], 1 / fps)).max() if n_frames > 2 else 0.0
-    n_sub = int(max(1, np.ceil(v_max * exposure * 2)))      # ~0.5 px per sub-step
-    frames = []
-    for k in range(n_frames):
-        t0 = k / fps
-        acc = np.zeros((H, W) + pano.shape[2:], np.float32)
-        for j in range(n_sub):
-            dt = (j + 0.5) / n_sub * exposure
-            t_row = t0 + (rows / H) * T if mode == "rolling" else np.full(H, t0 + ref_row / H * T)
-            ys = (rows + y_off - s_of_t(t_row + dt)).astype(np.float32)[:, None].repeat(W, 1)
-            xm = xs if sx_of_t is None else xs - sx_of_t(t_row + dt).astype(np.float32)[:, None]
-            acc += cv2.remap(pano, xm, ys, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
-        img = acc / n_sub
-        if noise > 0:
-            img = img + rng.normal(0, noise, img.shape).astype(np.float32)
-        frames.append(np.clip(img, 0, 255).astype(np.uint8))
-    return frames
-```
-
-**`calibrate.py`** is the fit of equations (11)–(12):
-
-```python
-from dataclasses import dataclass
-
-import numpy as np
-
-
-@dataclass
-class ReadoutFit:
-    T: float          # readout time (s)
-    T_se: float       # standard error of T
-    scale: float      # value of the line at v = 0 (1.0 if the px/mm scale is right)
-    scale_se: float
-    r2: float
-    slope: float
-    intercept: float
-
-
-def fit_readout(vm, ratio, H: int) -> ReadoutFit:
-    """Least-squares fit of   R = s * (1 + (T/H) * vm)   =   s + (s*T/H) * vm.
-
-    vm     measured speeds of the runs (px/s, signed)
-    ratio  R = measured length / true length for each run, using the px/mm you *assumed*
-    s      scale error of that px/mm (1.0 if it is exactly right); it is the height of the line at vm = 0
-
-    A wrong px/mm scales the whole line, so the slope alone is s*T/H. The readout time is therefore
-    T = slope * H / intercept  (not slope * H). Standard errors use the delta method.
-    """
-    x = np.asarray(vm, float)
-    y = np.asarray(ratio, float)
-    n = len(x)
-    A = np.vstack([x, np.ones(n)]).T
-    (slope, intercept), *_ = np.linalg.lstsq(A, y, rcond=None)
-    resid = y - (slope * x + intercept)
-    s2 = float(resid @ resid) / max(n - 2, 1)
-    cov = s2 * np.linalg.inv(A.T @ A)
-    T = slope * H / intercept
-    grad = np.array([H / intercept, -slope * H / intercept ** 2])      # dT/d(slope, intercept)
-    T_se = float(np.sqrt(grad @ cov @ grad))
-    ss_tot = float(((y - y.mean()) ** 2).sum())
-    r2 = 1.0 - float(resid @ resid) / ss_tot if ss_tot > 0 else 1.0
-    return ReadoutFit(T=float(T), T_se=T_se, scale=float(intercept), scale_se=float(np.sqrt(cov[1, 1])),
-                      r2=r2, slope=float(slope), intercept=float(intercept))
-```
-
-Run the whole study yourself:
-
-```bash
-pip install -r requirements.txt
-python scripts/01_fetch_assets.py    # downloads the CC-licensed images (polite, rate-limited)
-python scripts/02_experiments.py     # calibration, speed sweep, sensitivity, variable speed
-python scripts/03_videos.py          # renders all test videos
-python scripts/04_figures.py         # makes the figures
-python -m pytest tests               # unit tests for the maths and the chain
-```
+The repository also holds every test video (`data/videos/`), the figures, the numeric results, and the credits for the third-party images. The [README](https://github.com/shivamd2502/rolling-to-global-shutter/blob/main/README.md) explains how to reproduce everything and how to run the correction on your own video.
 
 ## 9. Where it breaks
 
@@ -544,7 +335,7 @@ python -m pytest tests               # unit tests for the maths and the chain
 ## 12. Files, licences and credits
 
 - **Repository:** [github.com/shivamd2502/rolling-to-global-shutter](https://github.com/shivamd2502/rolling-to-global-shutter): code (MIT), test videos, figures, data and this post.
-- **Code:** MIT licence, in the `rsgs/` package and `scripts/`.
+- **Code:** MIT licence, in the `rsgs/` package and `scripts/` on GitHub.
 - **Generated data:** all test videos (`data/videos/<scene>/{global_shutter,rolling_shutter,corrected,comparison}.mp4`), frames and figures are produced by the scripts above from the synthetic target and the CC0 circuit-board photo.
 - **Third-party images** (Wikimedia Commons; authors and licences in `data/external/ATTRIBUTION.md`): propeller photo (Dicklyon, CC BY-SA 4.0), road sign (HendrixHammer, CC BY-SA 4.0), globe pair (Bautsch, CC BY-SA 3.0 / CC0), global-vs-rolling animation (Jacopo Bertolotti, CC0), circuit board (DiscoA340, CC0). Some are resized or re-encoded copies.
 - **No proprietary data:** nothing in this project comes from an employer's hardware, footage or source code. The scenes are synthetic or openly licensed.

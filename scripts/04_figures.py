@@ -174,23 +174,42 @@ def fig_exposure():
 
 # 9 ---- pipeline -----------------------------------------------------------------------------------------------------
 def fig_pipeline():
-    fig, ax = plt.subplots(figsize=(11, 2.7)); ax.axis("off"); ax.set_xlim(0, 11); ax.set_ylim(0, 2.7); ax.grid(False)
+    fig, ax = plt.subplots(figsize=(12.6, 2.8)); ax.axis("off"); ax.set_xlim(0, 12.2); ax.set_ylim(0, 2.7); ax.grid(False)
     boxes = [("Rolling-shutter\nframes  k−1, k, k+1", C_RS), ("Phase correlation\nshift (dx, dy) per frame", "#475569"),
              ("Measured speed\nvₘ = shift × fps", "#475569"), ("Factor\nf = 1 + vₘ·T/H", C_CO), ("Resample rows\nr = r₀ + (y − r₀)·f", C_CO),
              ("Global-shutter\nframe", C_GS)]
-    w, gap = 1.6, 0.28
+    w, gap = 1.75, 0.3
     for i, (t, c) in enumerate(boxes):
         x = 0.1 + i * (w + gap)
         ax.add_patch(Rectangle((x, 0.8), w, 1.2, fc="white", ec=c, lw=2.2))
-        ax.text(x + w / 2, 1.4, t, ha="center", va="center", fontsize=9.3, color=C_INK)
+        ax.text(x + w / 2, 1.4, t, ha="center", va="center", fontsize=8.5, color=C_INK)
         if i < len(boxes) - 1:
             ax.add_patch(FancyArrowPatch((x + w + 0.03, 1.4), (x + w + gap - 0.03, 1.4), arrowstyle="-|>", mutation_scale=12, color="#64748b"))
-    ax.text(5.5, 0.3, "T (readout time) comes from a one-off calibration; H = number of rows", ha="center", fontsize=9.5, color="#475569")
+    ax.text(6.1, 0.3, "T (readout time) comes from a one-off calibration; H = number of rows", ha="center", fontsize=9.5, color="#475569")
     save(fig, "fig_pipeline")
 
 
+# 10 ---- cover image (2 x 2) ------------------------------------------------------------------------------------------
+def fig_cover():
+    F = RES / "frames"
+    gs, rs, co = (cv2.imread(str(F / f"circuit_board_moving_down_{t}.png")) for t in ("gs", "rs", "co"))
+    diff = np.clip(np.abs(co.astype(int) - gs.astype(int)).mean(2) * 2.5, 0, 255).astype(np.uint8)
+    diff[co.max(axis=(1, 2)) == 0] = 0                       # rows without data are not errors
+    diff = cv2.applyColorMap(diff, cv2.COLORMAP_MAGMA)
+    def panel(img, text, colour):
+        img = cv2.resize(img, (640, 360), interpolation=cv2.INTER_AREA)
+        cv2.rectangle(img, (0, 0), (640, 46), (255, 255, 255), -1)
+        cv2.putText(img, text, (14, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.95, colour, 2, cv2.LINE_AA)
+        return img
+    tl = panel(gs, "Global shutter (truth)", (85, 110, 15)); tr = panel(rs, "Rolling shutter", (10, 110, 215))
+    bl = panel(co, "Corrected", (215, 80, 30)); br = panel(diff, "Error after correction", (40, 40, 40))
+    sheet = np.vstack([np.hstack([tl, tr]), np.hstack([bl, br])])
+    cv2.imwrite(str(FIG / "cover.png"), sheet)
+    print("saved cover")
+
+
 if __name__ == "__main__":
-    fig_timing(); fig_scale(); fig_calibration(); fig_error(); fig_sensitivity(); fig_variable(); fig_pipeline()
+    fig_cover(); fig_timing(); fig_scale(); fig_calibration(); fig_error(); fig_sensitivity(); fig_variable(); fig_pipeline()
     fig_frames("bars_moving_down", "Bar target, moving down at 50 mm/s.\nBars look 15 % too far apart;\ncorrection restores 2.00 mm spacing.\nBlack = rows with no data.", "fig_frames_bars")
     fig_frames("circuit_board_moving_up", "Circuit board (CC0 photo) moving up at 40 mm/s:\nthe scene is squeezed; corrected frame matches\nthe global-shutter frame.", "fig_frames_board")
     fig_frames("circuit_board_sideways", "Motion along the rows (120 mm/s):\nevery row is shifted a little more than the\nprevious one, so verticals lean (shear).", "fig_frames_shear")
